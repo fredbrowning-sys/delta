@@ -77,7 +77,7 @@ input[aria-invalid=true]{border-color:var(--flag)!important}
 .prev b{color:var(--go);font-weight:600}
 .sets{display:flex;align-items:center;gap:6px;margin-top:7px}
 .sets input{height:42px;min-width:0;border:1px solid #bcc6d1;border-radius:8px;text-align:center;font-size:17px;background:#fff;padding:0;-webkit-appearance:none;appearance:none;opacity:1}
-.sets input:disabled{background:var(--page);border-color:var(--line)}
+.sets input:disabled,.f input:disabled{background:var(--page);border-color:var(--line)}
 .sets .kg{width:68px;flex:none;font-weight:600}
 .sets .rp{flex:1;width:0}
 .sets i{font-style:normal;color:var(--soft);font-size:15px;margin-right:6px}
@@ -161,7 +161,7 @@ textarea.paste{width:100%;height:120px;border:1px solid #bcc6d1;border-radius:8p
 <script>
 "use strict";
 /* ---------- plan ---------- */
-const VERSION="2027.2", KEY="delta27:v1", SAFE="delta27:yesterday";
+const VERSION="2027.3", KEY="delta27:v1", SAFE="delta27:yesterday";
 /* name, sets, low reps, high reps. Names are storage keys: never rename one. */
 const SESS={
  push:{t:"Push",x:[["Bench press",3,6,10],["Incline DB press",3,6,10],["Overhead press",2,6,10],["Cable lateral raise",3,10,15],["Tricep pushdown",2,10,15]]},
@@ -305,7 +305,7 @@ const I={l:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"
 const tick=(k,f,t,s,on)=>`<button class="tick" ${k>now()?"disabled":""} data-a="flag" data-f="${f}" aria-pressed="${!!on}">${TICK}<span>${t}${s?`<small>${s}</small>`:""}</span></button>`;
 const inp=(id,label,val,ph,extra="",sm="")=>`<label class="f"><span>${label}${sm?`<small>${sm}</small>`:""}</span><input inputmode="decimal" autocomplete="off" data-n="${id}" value="${val??""}" placeholder="${ph??""}" ${extra}></label>`;
 
-let tab="today",cur=now(),wk=monday(now()),seen=now(),openTrain={};
+let tab="today",cur=now(),wk=monday(now()),seen=now(),openTrain={},openWaist={};
 const PART={
  avg(){const w=week(monday(cur)),p=week(add(monday(cur),-7));if(!w.nw)return"";return`Week average <b>${r1(w.w)} lb</b> from ${plural(w.nw,"weigh-in")}${p.w!=null?`, ${signed(w.w-p.w)} on last week`:""}`},
  waist(){const v=g(cur).waist,n=(g(cur).pulls||[]).filter(x=>x!=null).length;return v!=null?`Saved as <b>${r1(v)} cm</b>${n===3?", the middle one":""}`:"At the navel, normal exhale. The middle one is kept."},
@@ -349,8 +349,8 @@ function vToday(){
  else if(si&&si.days>=14)h+=`<div class="note"><p>Two weeks in stress mode. Time to change the plan with Claude.</p></div>`;
  else if(si&&si.days>=7)h+=`<div class="note"><p>A week in stress mode. Stay in it, or go back to normal?</p><div class="btns"><button class="btn" data-a="setmode" data-m="normal">Back to normal</button></div></div>`;
  if(!live(k)&&!today)return h+`<section class="band"><h2>Nothing planned</h2><p class="p">The plan starts ${long(S.plan.start)}.</p></section>`;
- const wd=dow(k)===3||dow(k)===0||d.waist!=null;
- if(!fut){const p=d.pulls||[];h+=`<section class="band"><h2>Morning</h2><div class="rows">${inp("w","Weight, lb",d.w,"")}${wd?`<div class="f"><span>Waist, cm<small>Three pulls</small></span><span class="pulls">${[0,1,2].map(i=>`<input inputmode="decimal" autocomplete="off" data-n="pull${i}" value="${p[i]??""}" aria-label="Waist pull ${i+1}, centimetres">`).join("")}</span></div>`:""}</div>${part("avg")}${wd?part("waist"):""}</section>`;}
+ const wd=dow(k)===3||dow(k)===0||d.waist!=null||!!openWaist[k],lock=fut?"disabled":"";
+ {const p=d.pulls||[];h+=`<section class="band"><h2>Morning</h2><div class="rows">${inp("w","Weight, lb",d.w,"",lock)}${wd?`<div class="f"><span>Waist, cm<small>Three pulls</small></span><span class="pulls">${[0,1,2].map(i=>`<input ${lock} inputmode="decimal" autocomplete="off" data-n="pull${i}" value="${p[i]??""}" aria-label="Waist pull ${i+1}, centimetres">`).join("")}</span></div>`:""}</div>${fut?`<p class="read">${wd?"Weigh in and measure before breakfast.":"Weigh in before breakfast."} Opens on the day.</p>`:part("avg")+(wd?part("waist"):`<div class="btns"><button class="btn alt" data-a="waist">Log waist</button></div>`)}</section>`;}
  if(!live(k))return h;
  h+=trainView(k,d,m);
  const lift=dow(k)>=1&&dow(k)<=4;
@@ -469,7 +469,7 @@ const ACT={
  flag(e){const d=D(cur),f=e.dataset.f;d[f]?delete d[f]:d[f]=true;save();render()},
  drink(e){const d=D(cur),n=Math.min(40,Math.max(0,(d.drinks||0)+Number(e.dataset.d)));d.drinks=n;save();render()},
  night(e){const m=e.dataset.m,v=e.dataset.v,w=S.weeks[m]||(S.weeks[m]={});v==="none"?delete w.night:w.night=Number(v);save();render()},
- train(){openTrain[cur]=true;render()},
+ train(){openTrain[cur]=true;render()},waist(){openWaist[cur]=true;render();const i=document.querySelector('[data-n="pull0"]');if(i)i.focus()},
  sess(e){const d=D(cur);d.sess=e.dataset.s;delete d.done;save();render()},
  done(){if(cur>now())return;const d=D(cur),s=sched(cur);if(d.done){delete d.done;delete d.ex}else{d.sess=s;d.done=true;SESS[s].x.forEach(e=>setEx(e[0],true))}save();render()},
  ex(e){if(cur>now())return;const d=D(cur),n=e.dataset.x,s=sched(cur);d.sess=s;setEx(n,!(d.ex||{})[n]);if(SESS[s].x.every(q=>(d.ex||{})[q[0]]))d.done=true;save();render()},
